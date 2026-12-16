@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="es">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>14 - Snake</title>
+  <style>
+    :root {
+      --bg: #070b16;
+      /* Color de fondo principal muy oscuro */
+      --panel: #0f172a;
+      /* Color de fondo para tarjetas, marcadores y teclas kbd */
+      --border: #1e293b;
+      /* Color sutil de borde */
+      --text: #e2e8f0;
+      /* Color de texto principal claro */
+      --muted: #94a3b8;
+      /* Color de texto secundario o descriptivo */
+      --accent: #4ade80;
+      /* Color verde de acento (serpiente, botón, récord/puntos) */
+      --danger: #f87171;
+      /* Color rojo para el título cuando hay Game Over */
+    }
+
+    /* Selector universal: aplica a todos los elementos */
+    * {
+      box-sizing: border-box;
+      /* Incluye padding y border dentro del width y height calculados */
+    }
+
+    body {
+      margin: 0;
+      /* Elimina los márgenes por defecto del navegador */
+      min-height: 100dvh;
+      /* Altura mínima igual al 100% del viewport dinámico (útil en móviles con barras) */
+      display: grid;
+      /* Activa layout en cuadrícula */
+      place-items: center;
+      /* Centra el contenido horizontal y verticalmente */
+      background:
+        radial-gradient(circle at 20% 10%, rgba(74, 222, 128, 0.12), transparent 40%),
+        /* Resplandor radial verde suave arriba a la izquierda */
+        radial-gradient(circle at 80% 90%, rgba(56, 189, 248, 0.1), transparent 45%),
+        /* Resplandor radial azul suave abajo a la derecha */
+        var(--bg);
+      /* Color base del fondo */
+      color: var(--text);
+      /* Color por defecto del texto */
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      /* Usa la fuente nativa del sistema operativo en cada plataforma */
+      overflow: hidden;
+      /* Oculta barras de desplazamiento si el contenido roza los bordes */
+      user-select: none;
+      /* Evita seleccionar texto accidentalmente al jugar o deslizar */
+    }
+
+    main {
+      display: flex;
+      /* Organiza los hijos en columna o fila */
+      flex-direction: column;
+      /* Apila header, board y hint en vertical */
+      align-items: center;
+      /* Centra los elementos en el eje horizontal */
+      gap: 14px;
+      /* Separación vertical de 14px entre elementos */
+      padding: 16px;
+      /* Margen interior alrededor del contenedor principal */
+    }
+
+    header {
+      width: 100%;
+      /* Ocupa todo el ancho disponible dentro de main */
+      display: flex;
+      /* Coloca título y marcadores en línea */
+      justify-content: space-between;
+      /* Separa el título a la izquierda y los marcadores a la derecha */
+      align-items: center;
+      /* Centra verticalmente ambos bloques */
+      gap: 16px;
+      /* Espacio mínimo entre título y marcadores */
+    }
+
+    h1 {
+      margin: 0;
+      /* Quita márgenes por defecto */
+      font-size: 1.5rem;
+      /* Tamaño de letra del título */
+      letter-spacing: -0.02em;
+      /* Junta ligeramente las letras para un aspecto compacto */
+    }
+
+    h1 span {
+      color: var(--accent);
+      /* Colorea la palabra "Snake" con el verde de acento */
+    }
+
+    .scores {
+      display: flex;
+      /* Coloca los cuadros de Puntos y Récord uno al lado del otro */
+      gap: 10px;
+      /* Separación entre ambos cuadros */
+    }
+
+    .score {
+      min-width: 88px;
+      /* Ancho mínimo para que no cambie bruscamente al pasar de 1 a 3 dígitos */
+      padding: 6px 12px;
+      /* Espaciado interior del cuadro */
+      border-radius: 10px;
+      /* Esquinas redondeadas */
+      background: var(--panel);
+      /* Fondo de panel */
+      border: 1px solid var(--border);
+      /* Borde fino */
+      text-align: center;
+      /* Centra el texto dentro del cuadro */
+    }
+
+    .score small {
+      display: block;
+      /* Pone la etiqueta ("Puntos" / "Récord") en su propia línea arriba */
+      font-size: 0.65rem;
+      /* Tamaño pequeño */
+      text-transform: uppercase;
+      /* Convierte el texto a mayúsculas */
+      letter-spacing: 0.1em;
+      /* Aumenta el espacio entre letras */
+      color: var(--muted);
+      /* Color gris suave */
+    }
+
+    .score strong {
+      font-size: 1.25rem;
+      /* Tamaño destacado para el número */
+      font-variant-numeric: tabular-nums;
+      /* Mantiene todos los dígitos con el mismo ancho para evitar vibraciones al cambiar */
+    }
+
+    .score.bump strong {
+      animation: bump 0.25s ease;
+      /* Reproduce la animación "bump" durante 0.25s cuando el cuadro tiene la clase .bump */
+    }
+
+    @keyframes bump {
+      /* Fotograma clave a la mitad de la animación */
+      50% {
+        transform: scale(1.3);
+        /* Agranda el número un 30% */
+        color: var(--accent);
+        /* Lo resalta en verde */
+      }
+    }
+
+    .board {
+      position: relative;
+      /* Sirve de referencia para posicionar .overlay encima con position: absolute */
+      width: min(calc(100vw - 32px), calc(100dvh - 150px), 580px);
+      /* Elige el menor tamaño entre ancho de pantalla menos padding, alto disponible y 580px */
+      aspect-ratio: 1;
+      /* Mantiene siempre una proporción cuadrada (ancho igual a alto) */
+      border-radius: 18px;
+      /* Esquinas redondeadas del tablero */
+      box-shadow: 0 0 0 1px var(--border), 0 30px 80px -20px rgba(74, 222, 128, 0.25);
+      /* Borde exterior de 1px + resplandor verde difuminado debajo */
+    }
+
+    canvas {
+      display: block;
+      /* Elimina el espacio extra inferior de los elementos inline/inline-block */
+      width: 100%;
+      /* Ocupa todo el ancho de .board */
+      height: 100%;
+      /* Ocupa todo el alto de .board */
+      border-radius: 18px;
+      /* Recorta visualmente el canvas con esquinas redondeadas */
+      touch-action: none;
+      /* Desactiva gestos por defecto del navegador (scroll/zoom) sobre el tablero táctil */
+    }
+
+    .overlay {
+      position: absolute;
+      /* Se superpone encima del canvas */
+      inset: 0;
+      /* Equivale a top: 0; right: 0; bottom: 0; left: 0 (cubre todo .board) */
+      display: grid;
+      /* Usa grid para centrar la tarjeta */
+      place-content: center;
+      /* Centra la tarjeta horizontal y verticalmente */
+      padding: 24px;
+      /* Margen interior por si la pantalla es muy estrecha */
+      text-align: center;
+      /* Centra el texto dentro del overlay */
+      border-radius: 18px;
+      /* Misma curvatura que el tablero */
+      background: rgba(7, 11, 22, 0.35);
+      /* Fondo semitransparente oscuro que deja ver el tablero detrás */
+    }
+
+    .card {
+      display: grid;
+      /* Organiza título, párrafo y botón en vertical */
+      gap: 12px;
+      /* Separación de 12px entre elementos de la tarjeta */
+      max-width: 360px;
+      /* Ancho máximo de la tarjeta */
+      padding: 24px 28px;
+      /* Espaciado interior de la tarjeta */
+      border-radius: 18px;
+      /* Esquinas redondeadas */
+      border: 1px solid var(--border);
+      /* Borde sutil */
+      background: rgba(15, 23, 42, 0.88);
+      /* Fondo oscuro semitransparente para mejorar el contraste del texto */
+      box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.6);
+      /* Sombra profunda para dar sensación de elevación */
+    }
+
+    .overlay[hidden] {
+      display: none;
+      /* Asegura que cuando el atributo HTML "hidden" esté presente, el overlay no se muestre */
+    }
+
+    .overlay h2 {
+      margin: 0;
+      /* Quita márgenes por defecto */
+      font-size: clamp(1.8rem, 6vw, 2.6rem);
+      /* Tamaño fluido entre 1.8rem y 2.6rem según el ancho de pantalla */
+    }
+
+    .overlay p {
+      margin: 0;
+      /* Quita márgenes por defecto */
+      color: var(--muted);
+      /* Color gris suave */
+      line-height: 1.5;
+      /* Altura de línea cómoda para leer */
+    }
+
+    .overlay.is-over h2 {
+      color: var(--danger);
+      /* Pone el título en rojo cuando el overlay tiene la clase .is-over (fin de partida) */
+    }
+
+    button {
+      justify-self: center;
+      /* Centra el botón horizontalmente dentro del grid de .card */
+      margin-top: 6px;
+      /* Pequeña separación superior respecto al párrafo */
+      padding: 12px 26px;
+      /* Tamaño interior del botón */
+      border: 0;
+      /* Sin borde */
+      border-radius: 999px;
+      /* Bordes completamente redondeados (forma de píldora) */
+      background: var(--accent);
+      /* Fondo verde brillante */
+      color: #052e16;
+      /* Texto verde muy oscuro para buen contraste */
+      font: inherit;
+      /* Hereda la familia y tamaño tipográfico del padre */
+      font-weight: 700;
+      /* Texto en negrita */
+      cursor: pointer;
+      /* Muestra el cursor de mano al pasar por encima */
+      transition: transform 0.15s;
+      /* Suaviza el movimiento al hacer hover */
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      /* Eleva ligeramente el botón 2px al pasar el ratón */
+    }
+
+    kbd {
+      padding: 2px 6px;
+      /* Pequeño relleno interior para simular una tecla */
+      border-radius: 6px;
+      /* Esquinas redondeadas */
+      border: 1px solid var(--border);
+      /* Borde de tecla */
+      background: var(--panel);
+      /* Fondo de panel */
+      font-size: 0.8em;
+      /* Tamaño ligeramente menor que el texto circundante */
+    }
+
+    .hint {
+      margin: 0;
+      /* Quita márgenes por defecto */
+      font-size: 0.85rem;
+      /* Texto pequeño */
+      color: var(--muted);
+      /* Color gris suave */
+      text-align: center;
+      /* Centra las instrucciones de controles */
+    }
+  </style>
+
+  <script type="module">
+    const canvas = document.querySelector('canvas')
+    // Obtiene la referencia al elemento <canvas> del DOM
+    const context = canvas.getContext('2d')
+    // Obtiene el contexto de dibujo bidimensional (2D) del canvas
+
+    const $score = document.querySelector('#score')
+    // Referencia al elemento que muestra la puntuación actual (#score)
+    const $record = document.querySelector('#record')
+    // Referencia al elemento que muestra el récord (#record)
+    const $overlay = document.querySelector('.overlay')
+    // Referencia al contenedor superpuesto (.overlay)
+    const $overlayTitle = $overlay.querySelector('h2')
+    // Referencia al título (<h2>) dentro del overlay
+    const $overlayText = $overlay.querySelector('p')
+    // Referencia al párrafo (<p>) dentro del overlay
+    const $overlayButton = $overlay.querySelector('button')
+    // Referencia al botón (<button>) dentro del overlay
+
+    // CONSTANTES
+    const COLS = 20
+    // Número de columnas de la cuadrícula del tablero
+    const ROWS = 20
+    // Número de filas de la cuadrícula del tablero
+    const INITIAL_LENGTH = 4
+    // Cantidad inicial de segmentos que tiene la serpiente
+    const INITIAL_SPEED = 6 // pasos por segundo
+    // Velocidad inicial de avance de la serpiente (celdas por segundo)
+    const MAX_SPEED = 20
+    // Velocidad máxima permitida (celdas por segundo)
+    const SPEED_PER_FOOD = 0.5
+    // Incremento de velocidad por cada manzana comida
+    const MAX_QUEUED_DIRECTIONS = 3
+    // Máximo de cambios de dirección acumulados en cola
+    const SWIPE_THRESHOLD = 24 // píxeles mínimos para considerar un swipe
+    // Distancia mínima en píxeles para detectar un deslizamiento táctil válido
+    const RECORD_KEY = 'snake-record'
+    // Clave utilizada para guardar y leer el récord en localStorage
+
+    const STATES = {
+      // Enumeración de estados posibles del juego
+      READY: 'ready',
+      // Estado inicial antes de empezar la primera partida
+      PLAYING: 'playing',
+      // Estado activo mientras la partida está en marcha
+      PAUSED: 'paused',
+      // Estado cuando el juego está pausado
+      OVER: 'over'
+      // Estado final cuando el jugador pierde o gana
+    }
+
+    const DIRECTIONS = {
+      // Desplazamiento en (x, y) por cada paso según la dirección
+      up: { x: 0, y: -1 },
+      // Subir: disminuye y en 1
+      down: { x: 0, y: 1 },
+      // Bajar: aumenta y en 1
+      left: { x: -1, y: 0 },
+      // Izquierda: disminuye x en 1
+      right: { x: 1, y: 0 }
+      // Derecha: aumenta x en 1
+    }
+
+    const OPPOSITE = {
+      // Relación de direcciones opuestas para evitar giros de 180 grados inmediatos
+      up: 'down',
+      down: 'up',
+      left: 'right',
+      right: 'left'
+    }
+
+    // Usamos event.code (posición física de la tecla) para que WASD
+    // funcione igual en cualquier distribución de teclado
+    const KEY_TO_DIRECTION = {
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+      KeyW: 'up',
+      KeyS: 'down',
+      KeyA: 'left',
+      KeyD: 'right'
+    }
+
+    // ESTADO
+    let snake = []
+    // Array de segmentos { x, y } de la serpiente; snake[0] es la cabeza
+    let direction = 'right'
+    // Dirección actual de movimiento de la serpiente
+    let directionQueue = []
+    // Cola FIFO de direcciones solicitadas por el jugador
+    let food = null
+    // Coordenadas { x, y } de la comida actual (o null si no hay)
+    let score = 0
+    // Puntuación de la partida actual
+    let record = readRecord()
+    // Mejor puntuación guardada (cargada al iniciar)
+    let state = STATES.READY
+    // Estado actual del juego
+    let lastFrameTime = 0
+    // Marca de tiempo (en ms) del fotograma anterior de requestAnimationFrame
+    let accumulator = 0
+    // Tiempo acumulado (en ms) pendiente de consumir en pasos lógicos
+
+    function readRecord() {
+      // Intenta leer el récord almacenado en el navegador
+      try {
+        return Number(localStorage.getItem(RECORD_KEY)) || 0
+        // Convierte el valor guardado a número; si es null, NaN o 0, devuelve 0
+      } catch {
+        return 0
+        // Si localStorage falla o está bloqueado, devuelve 0 sin romper el juego
+      }
+    }
+
+    function saveRecord(value) {
+      // Intenta guardar el nuevo récord en localStorage
+      try {
+        localStorage.setItem(RECORD_KEY, String(value))
+        // Convierte el número a string y lo almacena bajo RECORD_KEY
+      } catch {
+        // Si el navegador bloquea el almacenamiento, el récord solo vive en memoria
+      }
+    }
+
+    function resetGame() {
+      // Reinicia todos los datos para comenzar una partida nueva
+      const startX = Math.floor(COLS / 2) - 2
+      // Columna inicial ligeramente a la izquierda del centro horizontal
+      const startY = Math.floor(ROWS * 0.8)
+      // Fila inicial ubicada hacia la parte inferior del tablero (80% de ROWS)
+
+      // La serpiente es un array de segmentos: la posición 0 es la cabeza
+      snake = Array.from({ length: INITIAL_LENGTH }, (_, index) => ({
+        x: startX - index,
+        // Cada segmento siguiente queda una columna más a la izquierda
+        y: startY
+        // Todos los segmentos iniciales comparten la misma fila
+      }))
+
+      direction = 'right'
+      // Dirección inicial hacia la derecha
+      directionQueue = []
+      // Vacía la cola de giros pendientes
+      score = 0
+      // Reinicia la puntuación a 0
+      accumulator = 0
+      // Reinicia el acumulador de tiempo de ticks
+      food = createFood()
+      // Genera la primera manzana en una casilla libre
+      updateScoreboard()
+      // Refresca los valores visibles de puntos y récord
+    }
+
+    function createFood() {
+      // Buscamos todas las casillas libres y elegimos una al azar.
+      // Así nunca aparece comida encima de la serpiente
+      const occupied = new Set(snake.map(({ x, y }) => `${x},${y}`))
+      // Conjunto de cadenas "x,y" con las posiciones ocupadas por la serpiente
+      const freeCells = []
+      // Lista donde se acumularán las celdas libres
+
+      for (let y = 0; y < ROWS; y++) {
+        // Recorre cada fila del tablero
+        for (let x = 0; x < COLS; x++) {
+          // Recorre cada columna de la fila actual
+          if (!occupied.has(`${x},${y}`)) freeCells.push({ x, y })
+          // Si la celda no está ocupada por la serpiente, se añade a freeCells
+        }
+      }
+
+      if (freeCells.length === 0) return null
+      // Si no hay celdas libres, significa que la serpiente llenó todo el tablero
+      return freeCells[Math.floor(Math.random() * freeCells.length)]
+      // Devuelve una casilla libre elegida aleatoriamente
+    }
+
+    function getSpeed() {
+      // Calcula la velocidad actual (pasos por segundo) según la puntuación
+      return Math.min(MAX_SPEED, INITIAL_SPEED + score * SPEED_PER_FOOD)
+      // Limita el resultado a MAX_SPEED para que no sea imposible
+    }
+
+    // Cola de direcciones: si el jugador pulsa ↑ y ← muy rápido (dentro del
+    // mismo tick) no queremos perder la segunda pulsación ni permitir un giro
+    // de 180º. Cada nueva dirección se compara con la ÚLTIMA encolada,
+    // no con la dirección actual
+    function queueDirection(newDirection) {
+      const lastDirection = directionQueue.at(-1) ?? direction
+      // Toma el último giro en cola o, si está vacía, la dirección actual
+
+      if (newDirection === lastDirection) return
+      // Ignora si se repite la misma dirección consecutiva
+      if (newDirection === OPPOSITE[lastDirection]) return
+      // Ignora si intenta girar 180° respecto a esa dirección
+      if (directionQueue.length >= MAX_QUEUED_DIRECTIONS) return
+      // Ignora si ya hay el máximo de direcciones encoladas
+
+      directionQueue.push(newDirection)
+      // Añade la nueva dirección al final de la cola
+    }
+
+    function isSameCell(a, b) {
+      // Comprueba si dos celdas tienen exactamente las mismas coordenadas x e y
+      return a.x === b.x && a.y === b.y
+    }
+
+    function isOutside({ x, y }) {
+      // Comprueba si una coordenada está fuera de los límites del tablero
+      return x < 0 || y < 0 || x >= COLS || y >= ROWS
+    }
+
+    function step() {
+      // Avanza la lógica del juego un único paso (tick)
+      if (directionQueue.length > 0) {
+        direction = directionQueue.shift()
+        // Extrae y aplica la siguiente dirección encolada
+      }
+
+      const { x: dx, y: dy } = DIRECTIONS[direction]
+      // Obtiene el vector de desplazamiento correspondiente a la dirección activa
+      const head = { x: snake[0].x + dx, y: snake[0].y + dy }
+      // Calcula la nueva posición de la cabeza
+      const willEat = food && isSameCell(head, food)
+      // Determina si la nueva cabeza caerá sobre la comida
+
+      // Si no come, la cola se moverá en este mismo paso, así que la
+      // cabeza SÍ puede entrar en la casilla que ocupa ahora la cola
+      const body = willEat ? snake : snake.slice(0, -1)
+      // Segmentos contra los que se evalúa colisión en este paso
+
+      if (isOutside(head) || body.some((segment) => isSameCell(segment, head))) {
+        // Si sale del tablero o choca contra su cuerpo, termina la partida
+        gameOver()
+        return
+      }
+
+      // Mover = añadir una cabeza nueva (unshift) y quitar la cola (pop).
+      // Al comer no quitamos la cola: así la serpiente crece un segmento
+      snake.unshift(head)
+      // Coloca la nueva cabeza al inicio del array
+
+      if (willEat) {
+        score++
+        // Incrementa la puntuación en 1
+        bumpScore()
+        // Actualiza el marcador y dispara la animación
+        food = createFood()
+        // Genera una nueva manzana en una casilla libre
+        if (!food) gameOver(true)
+        // Si no queda comida posible (tablero completo), gana la partida
+      } else {
+        snake.pop()
+        // Elimina el último segmento de la cola para mantener el tamaño
+      }
+    }
+
+    function gameOver(hasWon = false) {
+      // Finaliza la partida (por derrota o por victoria si hasWon es true)
+      state = STATES.OVER
+      // Cambia el estado del juego a OVER
+
+      const isNewRecord = score > record
+      // Comprueba si la puntuación actual supera el récord anterior
+      if (isNewRecord) {
+        record = score
+        // Actualiza el récord en memoria
+        saveRecord(record)
+        // Persiste el nuevo récord en localStorage
+      }
+
+      updateScoreboard()
+      // Actualiza el marcador en pantalla
+      showOverlay({
+        // Muestra la tarjeta de fin de partida con el mensaje correspondiente
+        title: hasWon ? '¡Has ganado! 🏆' : 'Game over',
+        text: `Puntuación: ${score}${isNewRecord ? ' · ¡Nuevo récord! 🎉' : ` · Récord: ${record}`}`,
+        button: 'Jugar de nuevo',
+        isOver: true
+      })
+    }
+
+    function startGame() {
+      // Inicia o reanuda la partida
+      if (state === STATES.OVER) resetGame()
+      // Si la partida anterior terminó, reinicia todo antes de empezar
+      state = STATES.PLAYING
+      // Pone el juego en estado activo
+      hideOverlay()
+      // Oculta la pantalla superpuesta
+      $overlayButton.blur()
+      // Quita el foco del botón para que Space/Enter no lo vuelvan a activar al pausar
+    }
+
+    function pauseGame() {
+      // Pausa la partida si está en curso
+      if (state !== STATES.PLAYING) return
+      // Solo se puede pausar mientras se está jugando
+      state = STATES.PAUSED
+      // Cambia el estado a PAUSED
+      showOverlay({ title: 'Pausa', text: 'Pulsa espacio para continuar', button: 'Continuar' })
+      // Muestra el overlay de pausa
+    }
+
+    function togglePause() {
+      // Alterna entre pausado y jugando
+      if (state === STATES.PLAYING) pauseGame()
+      else startGame()
+    }
+
+    function showOverlay({ title, text, button, isOver = false }) {
+      // Configura y hace visible el overlay
+      $overlayTitle.textContent = title
+      // Asigna el título del overlay
+      $overlayText.textContent = text
+      // Asigna el texto descriptivo del overlay
+      $overlayButton.textContent = button
+      // Asigna el texto del botón del overlay
+      $overlay.classList.toggle('is-over', isOver)
+      // Añade o quita la clase .is-over según corresponda
+      $overlay.hidden = false
+      // Muestra el overlay quitando el atributo hidden
+    }
+
+    function hideOverlay() {
+      // Oculta el overlay
+      $overlay.hidden = true
+    }
+
+    function updateScoreboard() {
+      // Refleja la puntuación actual y el récord en el DOM
+      $score.textContent = score
+      $record.textContent = Math.max(score, record)
+      // Muestra al menos la puntuación actual si se está superando el récord en vivo
+    }
+
+    function bumpScore() {
+      // Actualiza el marcador y reinicia su animación visual
+      updateScoreboard()
+      const $box = $score.parentElement
+      // Obtiene el contenedor .score del marcador de puntos
+      $box.classList.remove('bump')
+      // Quita la clase .bump si estaba aplicada
+      void $box.offsetWidth // forzamos un reflow para reiniciar la animación
+      // Leer offsetWidth obliga al navegador a recalcular el layout y reiniciar la animación CSS
+      $box.classList.add('bump')
+      // Vuelve a añadir .bump para reproducir la animación
+    }
+
+    // GAME LOOP
+    // requestAnimationFrame se ejecuta ~60 veces por segundo, pero la
+    // serpiente se mueve menos veces. Acumulamos el tiempo transcurrido y
+    // damos un paso cada vez que supera la duración de un tick
+    function loop(now) {
+      const delta = now - lastFrameTime
+      // Tiempo transcurrido desde el fotograma anterior en milisegundos
+      lastFrameTime = now
+      // Guarda el tiempo actual como referencia para el siguiente fotograma
+
+      if (state === STATES.PLAYING) {
+        accumulator += delta
+        // Suma el tiempo transcurrido al acumulador
+
+        // Si la pestaña estuvo inactiva el delta puede ser enorme:
+        // lo limitamos para no dar decenas de pasos de golpe
+        accumulator = Math.min(accumulator, 250)
+
+        while (state === STATES.PLAYING && accumulator >= 1000 / getSpeed()) {
+          // Mientras haya acumulado al menos la duración de un paso (1000 ms / velocidad)...
+          accumulator -= 1000 / getSpeed()
+          // ...resta la duración de ese paso...
+          step()
+          // ...y ejecuta un paso lógico del juego
+        }
+      }
+
+      draw(now)
+      // Dibuja el estado actual del tablero, comida y serpiente
+      window.requestAnimationFrame(loop)
+      // Programa la siguiente ejecución de loop en el próximo fotograma del navegador
+    }
+
+    // DIBUJO
+    function resizeCanvas() {
+      // Ajustamos la resolución interna al tamaño real en pantalla y al
+      // devicePixelRatio para que se vea nítido en pantallas retina
+      const { width } = canvas.getBoundingClientRect()
+      // Obtiene el ancho actual del canvas en píxeles CSS
+      const size = Math.round(width * window.devicePixelRatio)
+      // Calcula la resolución interna real multiplicando por la densidad de píxeles
+      canvas.width = size
+      // Establece el ancho interno del buffer del canvas
+      canvas.height = size
+      // Establece el alto interno del buffer del canvas (cuadrado)
+    }
+
+    function draw(now) {
+      // Dibuja todo el contenido del canvas en cada fotograma
+      const cell = canvas.width / COLS
+      // Tamaño en píxeles internos de cada casilla de la cuadrícula
+
+      drawBoard(cell)
+      // Dibuja el fondo y las casillas del tablero
+      if (food) drawFood(cell, now)
+      // Dibuja la comida animada si existe
+      drawSnake(cell)
+      // Dibuja la serpiente y sus ojos
+    }
+
+    function drawBoard(cell) {
+      // Dibuja el tablero cuadriculado
+      context.fillStyle = '#0b1222'
+      // Color base del tablero
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      // Rellena todo el canvas con el color base
+
+      context.fillStyle = '#0e1729'
+      // Color alternativo para las casillas alternas
+      for (let y = 0; y < ROWS; y++) {
+        // Recorre cada fila
+        for (let x = 0; x < COLS; x++) {
+          // Recorre cada columna
+          if ((x + y) % 2 === 0) context.fillRect(x * cell, y * cell, cell, cell)
+          // Pinta un patrón de ajedrez sutil en las casillas donde (x + y) es par
+        }
+      }
+    }
+
+    function drawFood(cell, now) {
+      // Dibuja la manzana con animación de pulso y hoja
+      const pulse = 1 + Math.sin(now / 180) * 0.08
+      // Oscila suavemente alrededor de 1 (±8%) usando una onda senoidal
+      const centerX = (food.x + 0.5) * cell
+      // Coordenada X del centro de la casilla de la comida
+      const centerY = (food.y + 0.5) * cell
+      // Coordenada Y del centro de la casilla de la comida
+      const radius = cell * 0.32 * pulse
+      // Radio de la manzana ajustado por el pulso
+
+      context.save()
+      // Guarda el estado actual del contexto (colores, sombras, transformaciones)
+      context.shadowColor = '#f87171'
+      // Color del resplandor alrededor de la manzana
+      context.shadowBlur = cell * 0.8
+      // Intensidad del desenfoque de la sombra
+      context.fillStyle = '#ef4444'
+      // Color rojo de la manzana
+      context.beginPath()
+      // Inicia un nuevo trazado geométrico
+      context.arc(centerX, centerY, radius, 0, Math.PI * 2)
+      // Dibuja un círculo completo en (centerX, centerY)
+      context.fill()
+      // Rellena el círculo con rojo
+      context.restore()
+      // Restaura el contexto para que la sombra no afecte a otros elementos
+
+      // hojita
+      context.fillStyle = '#4ade80'
+      // Color verde de la hoja
+      context.beginPath()
+      // Inicia el trazado de la hoja
+      context.ellipse(centerX + radius * 0.35, centerY - radius * 1.05, radius * 0.4, radius * 0.18, -0.6, 0, Math.PI * 2)
+      // Dibuja una elipse inclinada (-0.6 rad) encima de la manzana
+      context.fill()
+      // Rellena la hoja en verde
+    }
+
+    function drawSnake(cell) {
+      // Dibuja todos los segmentos de la serpiente con degradado
+      const padding = cell * 0.08
+      // Margen interior dentro de cada celda para separar ligeramente los segmentos
+
+      snake.forEach((segment, index) => {
+        // Recorre cada segmento con su índice (0 = cabeza, último = cola)
+        // Degradado de color de la cabeza a la cola
+        const progress = index / Math.max(1, snake.length - 1)
+        // Valor normalizado de 0 (cabeza) a 1 (cola)
+        const lightness = 62 - progress * 22
+        // Reduce la luminosidad progresivamente de 62% a 40% hacia la cola
+        context.fillStyle = `hsl(${142 + progress * 30} 72% ${lightness}%)`
+        // Desplaza ligeramente el tono HSL de verde (142) hacia verde-azulado (172)
+
+        context.beginPath()
+        // Inicia el trazado del segmento
+        context.roundRect(
+          // Dibuja un rectángulo con esquinas redondeadas
+          segment.x * cell + padding,
+          segment.y * cell + padding,
+          cell - padding * 2,
+          cell - padding * 2,
+          index === 0 ? cell * 0.35 : cell * 0.25
+          // La cabeza tiene esquinas algo más redondeadas que el cuerpo
+        )
+        context.fill()
+        // Rellena el segmento
+      })
+
+      drawEyes(cell)
+      // Dibuja los ojos sobre la cabeza de la serpiente
+    }
+
+    function drawEyes(cell) {
+      // Dibuja los dos ojos de la cabeza orientados según la dirección actual
+      const head = snake[0]
+      // Segmento de la cabeza
+      const { x: dx, y: dy } = DIRECTIONS[direction]
+      // Vector de dirección actual
+      const centerX = (head.x + 0.5) * cell
+      // Centro X de la cabeza
+      const centerY = (head.y + 0.5) * cell
+      // Centro Y de la cabeza
+
+      // Los ojos se colocan hacia delante y separados en perpendicular
+      const forward = cell * 0.18
+      // Desplazamiento hacia adelante en la dirección del movimiento
+      const side = cell * 0.2
+      // Separación lateral perpendicular a la dirección del movimiento
+
+      for (const sign of [-1, 1]) {
+        // Dibuja el ojo izquierdo (-1) y el ojo derecho (+1)
+        const eyeX = centerX + dx * forward + dy * side * sign
+        // Posición X del ojo combinando avance y desplazamiento perpendicular
+        const eyeY = centerY + dy * forward + dx * side * sign
+        // Posición Y del ojo combinando avance y desplazamiento perpendicular
+
+        context.fillStyle = '#f8fafc'
+        // Color blanco/claro de la esclerótica del ojo
+        context.beginPath()
+        context.arc(eyeX, eyeY, cell * 0.11, 0, Math.PI * 2)
+        // Dibuja el globo ocular
+        context.fill()
+
+        context.fillStyle = '#020617'
+        // Color oscuro de la pupila
+        context.beginPath()
+        context.arc(eyeX + dx * cell * 0.04, eyeY + dy * cell * 0.04, cell * 0.055, 0, Math.PI * 2)
+        // Dibuja la pupila ligeramente adelantada en la dirección del movimiento
+        context.fill()
+      }
+    }
+
+    // CONTROLES
+    document.addEventListener('keydown', (event) => {
+      // Escucha cuando se pulsa una tecla en cualquier parte del documento
+      const newDirection = KEY_TO_DIRECTION[event.code]
+      // Busca si la tecla pulsada corresponde a una dirección
+
+      if (newDirection) {
+        event.preventDefault()
+        // Evita que las flechas o Espacio desplacen la página
+        if (state === STATES.PAUSED) return
+        // No mueve ni inicia el juego si está pausado
+        if (state !== STATES.PLAYING) startGame()
+        // Si estaba en READY o OVER, inicia la partida al pulsar una dirección
+        queueDirection(newDirection)
+        // Encola la nueva dirección
+        return
+      }
+
+      if (event.code === 'Space' || event.code === 'Enter' || event.code === 'KeyP') {
+        event.preventDefault()
+        // Evita comportamientos por defecto de Espacio o Enter
+        togglePause()
+        // Pausa o reanuda el juego
+      }
+    })
+
+    // Swipe en móvil: guardamos dónde empieza el toque y, al soltar,
+    // el eje con mayor desplazamiento decide la dirección
+    let swipeStart = null
+    // Almacena las coordenadas { x, y } iniciales del toque o puntero
+
+    canvas.addEventListener('pointerdown', (event) => {
+      // Se dispara al presionar el dedo o el botón del ratón sobre el canvas
+      swipeStart = { x: event.clientX, y: event.clientY }
+    })
+
+    canvas.addEventListener('pointerup', (event) => {
+      // Se dispara al soltar el dedo o el botón del ratón
+      if (!swipeStart) return
+      // Si no había un punto inicial registrado, no hace nada
+
+      const dx = event.clientX - swipeStart.x
+      // Desplazamiento horizontal total del gesto
+      const dy = event.clientY - swipeStart.y
+      // Desplazamiento vertical total del gesto
+      swipeStart = null
+      // Reinicia el punto de inicio del gesto
+
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD) return
+      // Ignora toques cortos que no alcancen la distancia mínima de swipe
+
+      const newDirection = Math.abs(dx) > Math.abs(dy)
+        // Compara si el desplazamiento fue más horizontal o más vertical
+        ? (dx > 0 ? 'right' : 'left')
+        // Si fue horizontal: derecha si dx > 0, izquierda si dx < 0
+        : (dy > 0 ? 'down' : 'up')
+        // Si fue vertical: abajo si dy > 0, arriba si dy < 0
+
+      if (state === STATES.PAUSED) return
+      // No actúa si el juego está pausado
+      if (state !== STATES.PLAYING) startGame()
+      // Inicia el juego si aún no estaba jugando
+      queueDirection(newDirection)
+      // Encola la dirección detectada
+    })
+
+    $overlayButton.addEventListener('click', startGame)
+    // Al hacer clic en el botón del overlay, inicia o reinicia el juego
+
+    // Si el usuario cambia de pestaña, pausamos automáticamente
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pauseGame()
+      // Si la pestaña pasa a estar oculta, pausa la partida automáticamente
+    })
+
+    new ResizeObserver(resizeCanvas).observe(canvas)
+    // Observa cambios en el tamaño del canvas y llama a resizeCanvas automáticamente
+
+    resetGame()
+    // Prepara el estado inicial del juego al cargar la página
+    resizeCanvas()
+    // Ajusta la resolución inicial del canvas al tamaño en pantalla
+    window.requestAnimationFrame((now) => {
+      // Obtiene el primer timestamp de animación y arranca el bucle principal
+      lastFrameTime = now
+      loop(now)
+    })
+  </script>
+</head>
+
+<body>
+  <!-- Cuerpo visible de la página web -->
+  <main>
+    <!-- Contenedor principal centrado -->
+    <header>
+      <!-- Cabecera superior con título y marcadores -->
+      <h1>🐍 <span>Snake</span></h1>
+      <!-- Título del juego con emoji y palabra resaltada -->
+      <div class="scores">
+        <!-- Contenedor de los dos marcadores -->
+        <div class="score"><small>Puntos</small><strong id="score">0</strong></div>
+        <!-- Marcador de puntuación actual -->
+        <div class="score"><small>Récord</small><strong id="record">0</strong></div>
+        <!-- Marcador del récord guardado -->
+      </div>
+    </header>
+
+    <div class="board">
+      <!-- Contenedor cuadrado del tablero de juego -->
+      <canvas aria-label="Tablero del juego Snake"></canvas>
+      <!-- Lienzo donde se dibuja el juego, con etiqueta accesible para lectores de pantalla -->
+      <div class="overlay">
+        <!-- Capa superpuesta para mensajes de inicio, pausa y fin de partida -->
+        <div class="card">
+          <!-- Tarjeta centrada dentro del overlay -->
+          <h2>¿Preparado?</h2>
+          <!-- Título inicial del overlay -->
+          <p>Come manzanas para crecer. No choques con las paredes ni contigo.</p>
+          <!-- Breve explicación de las reglas -->
+          <button>Empezar</button>
+          <!-- Botón para iniciar la partida -->
+        </div>
+      </div>
+    </div>
+
+    <p class="hint"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> o <kbd>WASD</kbd> para moverte ·
+      <!-- Leyenda con las teclas de dirección -->
+      <kbd>Espacio</kbd> pausa · desliza en móvil
+      <!-- Leyenda de pausa y control táctil -->
+    </p>
+  </main>
+</body>
+
+</html>
