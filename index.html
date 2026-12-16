@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terminal Status | William</title>
+  <style>
+    body {
+      background-color: #0d1117;
+      color: #00ff88;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .terminal {
+      background-color: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 24px;
+      width: 90%;
+      max-width: 480px;
+      box-shadow: 0 0 20px rgba(0, 255, 136, 0.15);
+    }
+    h1 {
+      font-size: 1.2rem;
+      margin-top: 0;
+      border-bottom: 1px solid #30363d;
+      padding-bottom: 10px;
+    }
+    p {
+      color: #c9d1d9;
+      line-height: 1.5;
+    }
+    button {
+      background-color: #00ff88;
+      color: #0d1117;
+      border: none;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button:hover {
+      background-color: #00cc6a;
+    }
+    #salida {
+      margin-top: 15px;
+      color: #58a6ff;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="terminal">
+    <h1>root@william:~$ ./status.sh</h1>
+    <p><strong>Estado:</strong> Conexión establecida con GitHub.</p>
+    <p><strong>Repositorio:</strong> proyecto-prueva</p>
+    <button onclick="verificarSistema()">Ejecutar diagnóstico</button>
+    <div id="salida"></div>
+  </div>
+
+  <script>
+    function verificarSistema() {
+      const hora = new Date().toLocaleTimeString();
+      document.getElementById("salida").textContent =
+        `[OK] Paquetes verificados correctamente a las ${hora}`;
+    }
+  </script>
+</body>
+</html>
