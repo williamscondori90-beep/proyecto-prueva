@@ -1,6 +1,7 @@
 ## Contenido del repositorio
-- `carpeta1/`: prueva git.
-- `carpeta2/`: juego retro.
+- : 1pruevaGit.
+- : 2juegoRetro.
+- : 3juegoSerpiente.
 
 ---SE IRAN SUBIENDO MAS PROYECTOS INTERESANTES---
 
